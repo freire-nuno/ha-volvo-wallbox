@@ -21,6 +21,7 @@ from .api import EnergyDeviceApi, VolvoWallboxAuth
 from .const import DOMAIN, PLATFORMS, VOLVOID_MIGRATION_URL, is_legacy_client
 from .coordinator import VolvoWallboxConfigEntry, WallboxCoordinator
 from .services import async_setup_services
+from .session_memory import async_forget_sessions
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -56,6 +57,13 @@ async def async_unload_entry(
 ) -> bool:
     """Unload a config entry."""
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(
+    hass: HomeAssistant, entry: VolvoWallboxConfigEntry
+) -> None:
+    """Delete the stored data of a removed config entry."""
+    await async_forget_sessions(hass, entry.entry_id)
 
 
 @callback

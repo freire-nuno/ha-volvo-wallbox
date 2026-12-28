@@ -19,7 +19,13 @@ from .api import (
     EnergyDeviceApiError,
     EnergyDeviceAuthError,
 )
-from .const import CONF_WALLBOX_ID, DEFAULT_SCAN_INTERVAL, DOMAIN
+from .const import (
+    CONF_KEEP_MISSING_SESSIONS,
+    CONF_WALLBOX_ID,
+    DEFAULT_SCAN_INTERVAL,
+    DOMAIN,
+)
+from .session_memory import SessionMemory, async_forget_sessions
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -37,6 +43,8 @@ class WallboxData:
     energy_today: float
     energy_this_month: float
     energy_this_year: float
+    missing_sessions_kept: int | None = None
+    """Remembered sessions missing from the API; None if the option is off."""
 
 
 def find_current_session(
@@ -91,6 +99,18 @@ class WallboxCoordinator(DataUpdateCoordinator[WallboxData]):
         )
         self.api = api
         self.wallbox_id: str = entry.data[CONF_WALLBOX_ID]
+        self._session_memory = (
+            SessionMemory(hass, entry.entry_id, self.wallbox_id)
+            if entry.options.get(CONF_KEEP_MISSING_SESSIONS, False)
+            else None
+        )
+
+    async def _async_setup(self) -> None:
+        """Load the remembered sessions, or forget them if the option is off."""
+        if self._session_memory is None:
+            await async_forget_sessions(self.hass, self.config_entry.entry_id)
+            return
+        await self._session_memory.async_load()
 
     async def _async_update_data(self) -> WallboxData:
         """Fetch this year's sessions and derive the wallbox state."""
@@ -108,6 +128,12 @@ class WallboxCoordinator(DataUpdateCoordinator[WallboxData]):
         except EnergyDeviceApiError as err:
             raise UpdateFailed(f"Error communicating with the Volvo API: {err}") from err
 
+        missing_sessions_kept = None
+        if self._session_memory is not None:
+            missing = await self._session_memory.async_update(sessions, year_start, now)
+            missing_sessions_kept = len(missing)
+            sessions = [*sessions, *missing]
+
         current_session = find_current_session(sessions)
         # GET /wallbox/{id} returns the wallbox identity, not a state, so the
         # charging state is derived from the presence of an open session.
@@ -119,4 +145,5 @@ class WallboxCoordinator(DataUpdateCoordinator[WallboxData]):
             energy_today=energy_since(sessions, today_start, now),
             energy_this_month=energy_since(sessions, month_start, now),
             energy_this_year=energy_since(sessions, year_start, now),
+            missing_sessions_kept=missing_sessions_kept,
         )

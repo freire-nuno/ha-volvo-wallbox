@@ -60,7 +60,9 @@ ID) with the following entities and services.
 
 - **Config flow** with Volvo ID OAuth2 login (PKCE), live validation of the
   VCC API key and wallbox ID, and re-authentication when the token expires
-- **Options flow**: polling interval (30–600 s, default 60)
+- **Options flow**: polling interval (30–600 s, default 60), and keeping
+  sessions that Volvo stops listing (off by default, see
+  [Missing charging sessions](#missing-charging-sessions))
 - **Diagnostics** download with tokens, API key, and RFID tokens redacted
 
 ## Prerequisites
@@ -128,6 +130,34 @@ Select **Remember me** on Volvo's sign-in page. Users of the core Volvo
 integration measured a session of about one hour without it, and 90 days with
 it ([details](https://github.com/home-assistant/core/issues/190643)). When the
 session ends, Home Assistant asks you to reauthenticate.
+
+## Missing charging sessions
+
+Volvo's data sometimes leaves out a finished charging session it listed before,
+which makes the monthly and yearly energy drop. If you see this, open the
+integration's **options** and turn on **Keep counting charging sessions that
+Volvo stops listing**. It is off by default.
+
+- Finished sessions of the current year are remembered on your Home Assistant.
+  Volvo's current data always comes first: a remembered session only counts
+  while Volvo lists neither it nor another session with energy at that time.
+  Overlaps of less than about 5 minutes are ignored.
+- The `missing_sessions_kept` attribute of
+  `sensor.volvo_wallbox_energy_this_year` shows how many sessions are currently
+  kept this way. `0` means nothing is missing.
+- A session that went missing before you turned the option on is only counted if
+  Volvo lists it again.
+- If Volvo removes a session on purpose, it stays counted until the end of the
+  year. Turning the option off and on again forgets all remembered sessions, but
+  read the warning below first.
+- It cannot correct sessions that Volvo lists late, a charging state that stays
+  `idle`, or statistics already recorded.
+
+> **Before turning the option off**, check that `missing_sessions_kept` is `0`.
+> Otherwise the totals drop to Volvo's data. If one drops by more than 10 %, Home
+> Assistant takes it for a meter reset and adds the whole remaining total to its
+> long-term statistics again. If it is not `0`, wait until just after New Year,
+> when the remembered sessions are cleared anyway.
 
 ## Development
 

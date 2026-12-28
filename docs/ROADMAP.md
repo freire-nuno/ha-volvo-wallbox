@@ -23,6 +23,72 @@ whole-branch code review; the full review history lived in the (git-ignored)
 - **Ruff config** *(review)* — add ruff + run once; several multi-line
   ternary lambdas in `sensor.py` would be reformatted.
 
+## Workaround to remove: sessions disappearing from the API
+
+**Status (2026-12-28):** not released. Tests pass. Running on the owner's
+installation, where a missing session is kept and counted once; not yet seen
+through a new charge. Evidence is in
+[`API.md`](./API.md), "Sessions can be listed late, and disappear again".
+
+With the `keep_missing_sessions` option on, completed sessions of the current
+year are remembered in `.storage/volvo_wallbox.<entry_id>` and still count when
+the API stops listing them. Design rules, each covered by a test:
+
+- **Off by default. Off means v0.2.0 behaviour**: nothing is remembered, stored
+  or shown, and turning it off deletes what was remembered.
+- **The current API answer always wins.** A remembered session is only added if
+  its ID is not listed and no listed session with energy overlaps it. This
+  covers re-issued IDs, merged and split sessions.
+- **Brief overlaps are ignored**: under 5 minutes and less than half of either
+  session. Otherwise a tiny neighbouring session would erase a real charge.
+- **A completed session replaces a remembered one for good; an open one only
+  hides it while listed**, so a session stuck open cannot erase later charges.
+- **0 kWh sessions do not count as an overlap** and are not remembered. Volvo
+  listed one overlapping the real charge by a minute; without this rule it
+  would make us drop the very session that is missing.
+- Only completed sessions are remembered, so a vanished open session cannot
+  leave the state at `charging`.
+- Storage problems are logged and never stop the integration.
+
+Known limits:
+
+- A session Volvo deletes on purpose looks the same as one it drops by mistake,
+  and stays counted until the end of the year. Turning the option off and on
+  forgets everything, but if that lowers a total by more than 10 %, Home
+  Assistant takes it for a meter reset and inflates the statistics.
+  An expiry was rejected: it is unknown whether a missing
+  session ever comes back, and expiring it would make the totals drop later.
+- A session missing since before the option was turned on is only learned if
+  Volvo lists it again.
+- If a completed session with energy overlaps a missing one by 5 minutes or more,
+  the missing one is dropped for good: too low, as without the option.
+- Sessions really overlapping for less than 5 minutes are both counted.
+- It does not fix `charging_state` staying `idle` or sessions arriving late, and
+  it does not repair statistics already recorded.
+
+**Has Volvo fixed it?** The `missing_sessions_kept` attribute of
+`sensor.volvo_wallbox_energy_this_year` is the number of remembered sessions
+missing from the current answer. If it stays at 0 over several weeks with
+regular charging, sessions no longer disappear. A value stuck above 0 can also be
+a session Volvo deleted: wait for the new year, when the memory is cleared, and
+watch again. Do not turn the option off to test this; it can inflate the
+statistics (see above).
+
+**To remove it:**
+
+1. Delete `session_memory.py` and `tests/test_session_memory.py`.
+2. `const.py`: `CONF_KEEP_MISSING_SESSIONS`.
+3. `config_flow.py`: the option's field, suggested value, `BooleanSelector`.
+4. `coordinator.py`: `_session_memory`, `_async_setup`, the block in
+   `_async_update_data`, and `WallboxData.missing_sessions_kept`.
+5. `sensor.py`: `extra_attributes_fn` of `energy_this_year`.
+6. `strings.json` and `translations/en.json`: the option's label and
+   `data_description`.
+7. `__init__.py`: keep `async_remove_entry` for a release and also delete the
+   store during setup, so that no file is left behind; then remove both.
+8. Docs: this section, the README option, the pointer in `CLAUDE.md`. Keep the
+   observations in `API.md`, marked as fixed.
+
 ## When real-world data arrives
 
 - ~~Charging-state enum~~ — resolved 2026-07-18: live data showed
@@ -47,6 +113,10 @@ whole-branch code review; the full review history lived in the (git-ignored)
   reauthenticate about once a week; the cause was never established. On the new
   server, "Remember me" gives a 90-day session instead of about one hour (see
   `docs/API.md`). Check whether weekly prompts stop after migrating.
+  Verified 2026-12-28 on the owner's installation: the entry uses a new
+  application and `auth.volvocars.com`, and the 300 s access token renews
+  itself (last checked 69 minutes after signing in). Still open: the 90 days
+  and the weekly prompts.
 - **Remove legacy Volvo ID support** — after 31 January 2027, drop
   `LEGACY_VOLVOID_SERVER`, `is_legacy_client`, `repairs.py` and the
   `volvoid_migration` issue.

@@ -54,6 +54,45 @@ because the original `energy_since` filtered by `start`. Fixed by filtering
 on `s.end or now` instead; see `test_energy_since_counts_session_spanning_the_cutoff`
 in `tests/test_coordinator.py` for the regression case.
 
+### Sessions can be listed late, and disappear again
+
+Observed on one wallbox in December 2026, polling every 60 s. This began before
+v0.2.0 was installed, so it is not caused by that release or by the new login
+server. Dates and times are left out on purpose: this repository is public.
+
+| When | What the API listed |
+|---|---|
+| Before the charge | Seven short 0 kWh sessions were first listed about 12 hours late, and some newer ones disappeared again for a few minutes |
+| During the charge | A charge of about 52 kWh took place, confirmed by a separate meter. No open session was listed at any time, so `charging_state` stayed `idle` |
+| about 21 hours after it ended | The 52 kWh session appeared |
+| about 2 hours later | It was gone |
+| about 3.5 hours later | It was back, with the same ID, start, end and energy |
+| about 25 minutes later | It was gone, and still missing a day later |
+
+The requests succeeded each time; the session was just not in the answer. A few
+polls failed with a 500, which is a separate matter: those make
+the entities unavailable for one poll.
+
+Effects without the workaround below: the month and year totals miss the charge.
+The monthly sensor is `total_increasing` and dropped by more than 10 %, which
+Home Assistant reads as a meter reset, so its long-term statistics rose by
+662 kWh for one 52 kWh charge.
+
+Also observed: 69 sessions recorded from July to December 2026 had transaction
+IDs that were numbers counting up, each with one unchanging start, end and
+energy. The last 0 kWh session overlapped the start of the real charge by about
+a minute.
+
+**Not known:** why Volvo does this, whether it affects other wallboxes, and
+whether a missing session comes back in the end. Servers with different copies
+of the data would explain it, but that is an assumption.
+
+The opt-in `keep_missing_sessions` option works around this
+(`session_memory.py`, off by default). Status and removal steps are in
+[`ROADMAP.md`](./ROADMAP.md).
+
+### Last session attributes
+
 `sensor.volvo_wallbox_last_session_energy` additionally exposes
 `transaction_id`/`start`/`end` as `extra_state_attributes` (added
 2026-07-31), so a single state change is a self-contained session record —

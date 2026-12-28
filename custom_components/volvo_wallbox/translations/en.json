@@ -49,7 +49,11 @@
       "init": {
         "title": "Volvo Wallbox options",
         "data": {
-          "scan_interval": "Polling interval (seconds)"
+          "scan_interval": "Polling interval (seconds)",
+          "keep_missing_sessions": "Keep counting charging sessions that Volvo stops listing"
+        },
+        "data_description": {
+          "keep_missing_sessions": "Workaround for finished sessions disappearing from Volvo's data. Turning it off forgets the remembered sessions."
         }
       }
     }

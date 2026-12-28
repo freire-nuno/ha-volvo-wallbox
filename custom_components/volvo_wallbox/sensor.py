@@ -65,6 +65,11 @@ SENSOR_DESCRIPTIONS: tuple[VolvoWallboxSensorDescription, ...] = (
         state_class=SensorStateClass.TOTAL_INCREASING,
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         value_fn=lambda data: data.energy_this_year,
+        extra_attributes_fn=lambda data: {
+            "missing_sessions_kept": data.missing_sessions_kept
+        }
+        if data.missing_sessions_kept is not None
+        else {},
     ),
     VolvoWallboxSensorDescription(
         key="last_session_energy",

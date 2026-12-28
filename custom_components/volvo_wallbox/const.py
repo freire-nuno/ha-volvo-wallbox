@@ -43,6 +43,7 @@ SCOPES = [
 ]
 
 CONF_WALLBOX_ID = "wallbox_id"
+CONF_KEEP_MISSING_SESSIONS = "keep_missing_sessions"
 DEFAULT_SCAN_INTERVAL = 60
 
 MANUFACTURER = "Volvo"

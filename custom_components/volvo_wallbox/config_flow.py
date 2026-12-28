@@ -24,6 +24,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import aiohttp_client
 from homeassistant.helpers.config_entry_oauth2_flow import AbstractOAuth2FlowHandler
 from homeassistant.helpers.selector import (
+    BooleanSelector,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
@@ -34,6 +35,7 @@ from homeassistant.helpers.selector import (
 
 from .api import ConfigFlowAuth, EnergyDeviceApi, EnergyDeviceApiError
 from .const import (
+    CONF_KEEP_MISSING_SESSIONS,
     CONF_WALLBOX_ID,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
@@ -182,7 +184,7 @@ class VolvoWallboxFlowHandler(AbstractOAuth2FlowHandler, domain=DOMAIN):
 
 
 class VolvoWallboxOptionsFlow(OptionsFlowWithReload):
-    """Options flow for the polling interval."""
+    """Options flow for the polling interval and the session workaround."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -198,13 +200,19 @@ class VolvoWallboxOptionsFlow(OptionsFlowWithReload):
                         NumberSelectorConfig(
                             min=30, max=600, step=10, mode=NumberSelectorMode.BOX
                         )
-                    )
+                    ),
+                    vol.Required(
+                        CONF_KEEP_MISSING_SESSIONS, default=False
+                    ): BooleanSelector(),
                 }
             ),
             {
                 CONF_SCAN_INTERVAL: self.config_entry.options.get(
                     CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL
-                )
+                ),
+                CONF_KEEP_MISSING_SESSIONS: self.config_entry.options.get(
+                    CONF_KEEP_MISSING_SESSIONS, False
+                ),
             },
         )
         return self.async_show_form(step_id="init", data_schema=schema)
