@@ -12,7 +12,7 @@ entity-description-based platforms.
   with uv-managed Python 3.13 (`~/.local/bin/uv`). Recreate with:
   `uv venv .venv --python 3.13 --seed && uv pip install -p .venv/bin/python -r requirements_test.txt`
 - Run tests from the repo root: `.venv/bin/python -m pytest tests -v`
-  (53 tests; all must stay green). `pytest.ini` sets `asyncio_mode = auto` —
+  (70 tests; all must stay green). `pytest.ini` sets `asyncio_mode = auto` —
   do not change it, and tests need no `@pytest.mark.asyncio` markers.
 - No linter is configured yet (see roadmap). Match the existing style.
 - Reference implementation: the HA core `volvo` integration (same
@@ -94,11 +94,8 @@ field. Facts that aren't endpoint-specific:
 - The wallbox ID is the config entry `unique_id`. A future reconfigure flow
   must NOT allow changing it (mirror core volvo's VIN lock — recreate the
   entry instead); only the API key should be reconfigurable.
-- The owner's Volvo application is PUBLISHED (client ID permanent; the
-  portal's "30 days" only means an old secret survives 30 days after a
-  manual rotation). Open question: OAuth refresh-token grant duration —
-  if users report periodic re-login prompts, that's Volvo's grant cap for
-  non-partner apps, not a bug.
+- Volvo ID has two servers, selected by client ID prefix; the legacy one ends
+  31 January 2027. See "Volvo ID (OAuth)" in `docs/API.md`.
 - The developer portal (developer.volvocars.com) 403-blocks automated
   fetching — ask the repo owner to grab portal-only facts manually.
 

@@ -43,8 +43,13 @@ whole-branch code review; the full review history lived in the (git-ignored)
   days' cutoffs (started before today's, but the "yesterday" total had
   already moved on by the time the session closed). Now filters by `end`
   (or `now` for still-open sessions) instead — see `docs/API.md`.
-- **OAuth grant duration** — if periodic re-login prompts appear on a
-  published app, document the observed cadence in the README.
+- **OAuth grant duration** — on the legacy Volvo ID server the owner had to
+  reauthenticate about once a week; the cause was never established. On the new
+  server, "Remember me" gives a 90-day session instead of about one hour (see
+  `docs/API.md`). Check whether weekly prompts stop after migrating.
+- **Remove legacy Volvo ID support** — after 31 January 2027, drop
+  `LEGACY_VOLVOID_SERVER`, `is_legacy_client`, `repairs.py` and the
+  `volvoid_migration` issue.
 - **Charging power sensor?** — with per-poll session energy deltas, an
   approximate power (kW) sensor could be derived; evaluate usefulness after
   observing how often `chargedEnergy` updates during an active session.

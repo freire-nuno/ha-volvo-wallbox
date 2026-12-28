@@ -3,16 +3,22 @@
 from __future__ import annotations
 
 from homeassistant.const import CONF_API_KEY
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers import aiohttp_client, config_validation as cv
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import (
+    aiohttp_client,
+    config_validation as cv,
+    issue_registry as ir,
+)
 from homeassistant.helpers.config_entry_oauth2_flow import (
+    AbstractOAuth2Implementation,
+    LocalOAuth2Implementation,
     OAuth2Session,
     async_get_config_entry_implementation,
 )
 from homeassistant.helpers.typing import ConfigType
 
 from .api import EnergyDeviceApi, VolvoWallboxAuth
-from .const import DOMAIN, PLATFORMS
+from .const import DOMAIN, PLATFORMS, VOLVOID_MIGRATION_URL, is_legacy_client
 from .coordinator import VolvoWallboxConfigEntry, WallboxCoordinator
 from .services import async_setup_services
 
@@ -30,6 +36,7 @@ async def async_setup_entry(
 ) -> bool:
     """Set up Volvo Wallbox from a config entry."""
     implementation = await async_get_config_entry_implementation(hass, entry)
+    _async_check_volvoid_migration(hass, entry, implementation)
     oauth_session = OAuth2Session(hass, entry, implementation)
     web_session = aiohttp_client.async_get_clientsession(hass)
 
@@ -49,3 +56,32 @@ async def async_unload_entry(
 ) -> bool:
     """Unload a config entry."""
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+@callback
+def _async_check_volvoid_migration(
+    hass: HomeAssistant,
+    entry: VolvoWallboxConfigEntry,
+    implementation: AbstractOAuth2Implementation,
+) -> None:
+    """Raise a repair issue while the entry uses a legacy Volvo application."""
+    issue_id = f"volvoid_migration_{entry.entry_id}"
+
+    if not (
+        isinstance(implementation, LocalOAuth2Implementation)
+        and is_legacy_client(implementation.client_id)
+    ):
+        ir.async_delete_issue(hass, DOMAIN, issue_id)
+        return
+
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        issue_id,
+        is_fixable=True,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key="volvoid_migration",
+        translation_placeholders={"name": entry.title},
+        learn_more_url=VOLVOID_MIGRATION_URL,
+        data={"entry_id": entry.entry_id},
+    )

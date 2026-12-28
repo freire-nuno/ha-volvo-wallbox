@@ -2,15 +2,18 @@
   "config": {
     "step": {
       "pick_implementation": {
-        "title": "Pick authentication method"
+        "title": "Pick authentication method",
+        "data": {
+          "implementation": "Credentials"
+        }
       },
       "reauth_confirm": {
         "title": "Re-authenticate Volvo Wallbox",
-        "description": "The Volvo Wallbox integration needs to re-authenticate your account."
+        "description": "The Volvo Wallbox integration needs to re-authenticate your account. When you sign in, select **Remember me** if it is offered: it keeps you signed in for up to 90 days instead of about an hour."
       },
       "api_key": {
         "title": "Enter your API key",
-        "description": "Get your API key from the [Volvo developers portal]({volvo_dev_portal}).",
+        "description": "Get your API key from the [Volvo developers portal]({volvo_dev_portal}). If you created a new Volvo API application, enter its VCC API key.",
         "data": {
           "api_key": "API key"
         }
@@ -231,6 +234,25 @@
     },
     "entry_not_loaded": {
       "message": "The Volvo Wallbox config entry is not loaded."
+    }
+  },
+  "issues": {
+    "volvoid_migration": {
+      "title": "Volvo ID migration required for {name}",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Migrate {name} to the new Volvo ID",
+            "description": "Volvo is replacing its sign-in system. Your current Volvo API application stops working after 31 January 2027.\n\n1. On the [Volvo developer portal]({volvo_dev_portal}), create a new API application with the Energy Device API scopes and publish it. Its client ID starts with `vid-dc`.\n2. In Home Assistant, go to **Settings** > **Devices & services** > **Application credentials** and add the new client ID and secret for Volvo Wallbox. Keep the old one for now.\n3. Select **Submit** to start re-authentication, then finish it on the **Devices & services** page: choose the new credentials, sign in, and select **Remember me**.\n4. Enter the VCC API key of the new application.\n\nYour wallbox, entities and history are kept. Afterwards you can delete the old credentials."
+          }
+        },
+        "error": {
+          "no_new_credential": "No credentials of a new Volvo application found. Add them under Application credentials first; the client ID starts with `vid-dc`."
+        },
+        "abort": {
+          "reauth_started": "Re-authentication started. Finish it on the Devices & services page using the new credentials."
+        }
+      }
     }
   }
 }

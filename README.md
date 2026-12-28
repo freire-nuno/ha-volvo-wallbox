@@ -76,13 +76,10 @@ ID) with the following entities and services.
    like `WBVA1ABCD-WB24.01.2500001234` (a product code, `-WB`, then a
    dot-separated serial).
 
-> **Note on credential lifetime:** **publish** your application in the
-> developer portal (the Publish button under the app — instant, no review
-> wait). Published applications have a permanent client ID and long-lived
-> client secrets; the "30 days" shown when generating a new secret is only a
-> grace period during which the *old* secret keeps working after a rotation.
-> Unpublished (test) applications are time-limited. If credentials ever need
-> replacing, see [Renewing expired credentials](#renewing-expired-credentials).
+> **Publish** your application in the developer portal and add
+> `https://my.home-assistant.io/redirect/oauth` as a redirect URI. New
+> applications have a client ID starting with `vid-dc`. If yours starts with
+> `dc-`, see [Migrating to the new Volvo ID](#migrating-to-the-new-volvo-id).
 
 ## Installation
 
@@ -94,33 +91,43 @@ Home Assistant.
 
 1. Settings → Devices & services → Add integration → **Volvo Wallbox**.
 2. Enter your OAuth client ID/secret when asked for application credentials.
-3. Log in with your Volvo ID.
+3. Log in with your Volvo ID, and select **Remember me** on the sign-in page
+   (see [Staying signed in](#staying-signed-in)).
 4. Enter your VCC API key.
 5. Enter your wallbox ID.
 
-## Renewing expired credentials
+## Migrating to the new Volvo ID
 
-While your Volvo application is unpublished, its *test* client ID/secret
-expire after ~30 days. Token refresh then fails and the integration shows
-**"Reauthentication required"** — and reauthenticating alone is not enough,
-because Home Assistant would silently reuse the stored (expired) credential.
-The order matters:
+Volvo is replacing its sign-in system
+([announcement](https://developer.volvocars.com/news/volvoid-migration/)).
+Applications with a client ID starting with `dc-` stop working after
+**31 January 2027**, and you need to create a new one. Until you do, the
+integration keeps working and shows a repair issue.
 
-1. Renew the credentials in the
-   [Volvo developer portal](https://developer.volvocars.com/account/#your-api-applications)
-   (regenerate on the existing application, or create a new one).
-2. In Home Assistant, remove the stored credential first:
-   **Settings → Devices & services → ⋮ (top-right menu) → Application
-   credentials** → delete the *Volvo Wallbox* entry.
-3. Back on the integration tile, click **Reauthenticate**. Since no
-   credential is stored anymore, Home Assistant now asks for the **new
-   client ID and secret**, then sends you through the Volvo ID login.
-4. The flow re-validates your API key. If you created a *new* application
-   in step 1 (which also means a new VCC API key), the form appears so you
-   can paste the new key; otherwise this step is skipped.
+1. In the [Volvo developer portal](https://developer.volvocars.com/account/#your-api-applications),
+   create a new application with the Energy Device API scopes and the redirect
+   URI `https://my.home-assistant.io/redirect/oauth`, and publish it.
+2. In Home Assistant, go to **Settings → Devices & services → ⋮ →
+   Application credentials** and add the new client ID and secret. Keep the
+   old entry for now: Home Assistant refuses to delete credentials in use.
+3. Open the repair issue under **Settings → Repairs** and submit it, then
+   finish the re-authentication on the **Devices & services** page. Choose the
+   new credentials and select **Remember me** when you sign in.
+4. Enter the VCC API key of the new application.
+5. Delete the old credentials in Home Assistant and the old application in the
+   portal.
 
-Your wallbox ID, device, entities, and history are all preserved — the
-config entry is updated in place, never recreated.
+Your wallbox ID, device, entities, and history are preserved.
+
+The same steps apply whenever you replace the application's credentials. If
+there is no repair issue, start from **Reauthenticate** on the integration.
+
+## Staying signed in
+
+Select **Remember me** on Volvo's sign-in page. Users of the core Volvo
+integration measured a session of about one hour without it, and 90 days with
+it ([details](https://github.com/home-assistant/core/issues/190643)). When the
+session ends, Home Assistant asks you to reauthenticate.
 
 ## Development
 

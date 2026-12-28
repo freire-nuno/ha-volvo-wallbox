@@ -125,6 +125,27 @@ Removes a token by its value (URL-encoded in the path).
 reauth) when raised from the coordinator. Other non-2xx map to
 `EnergyDeviceApiError` → `UpdateFailed`.
 
+## Volvo ID (OAuth)
+
+The client ID decides which server an application belongs to:
+
+| | Legacy (`dc-…`) | New (`vid-dc…`) |
+|---|---|---|
+| Host | `volvoid.eu.volvocars.com` | `auth.volvocars.com` (Keycloak, realm `volvocars`) |
+| Client authentication | in the POST body | HTTP Basic only; `client_id` must not be repeated in the body |
+| Access token | — | 300 s |
+| Session | — | about 1 h; 90 days with "Remember me" |
+| Available until | 31 January 2027 | — |
+
+`offline_access` is listed in the
+[discovery document](https://auth.volvocars.com/realms/volvocars/.well-known/openid-configuration)
+but rejected with `invalid_scope`. Behaviour of the new server is as reported in
+home-assistant/core#190643, not measured here.
+
+Token refresh errors: 4xx means reauth, except 429 and a 403 lasting less than
+10 minutes, because Volvo ID can briefly reject a valid refresh token
+(home-assistant/core#196604).
+
 ## Other facts
 
 - No list-wallboxes endpoint — the wallbox ID is user-supplied and validated

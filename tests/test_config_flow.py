@@ -11,10 +11,9 @@ from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 
 from custom_components.volvo_wallbox.const import (
     API_BASE_URL,
-    AUTHORIZE_URL,
     CONF_WALLBOX_ID,
     DOMAIN,
-    TOKEN_URL,
+    VOLVOID_SERVER,
 )
 
 from homeassistant.components.application_credentials import (
@@ -56,14 +55,14 @@ async def _do_oauth(
         hass,
         {"flow_id": result["flow_id"], "redirect_uri": REDIRECT_URI},
     )
-    assert result["url"].startswith(AUTHORIZE_URL)
+    assert result["url"].startswith(VOLVOID_SERVER.authorize_url)
 
     client = await hass_client_no_auth()
     resp = await client.get(f"/auth/external/callback?code=abcd&state={state}")
     assert resp.status == 200
 
     aioclient_mock.post(
-        TOKEN_URL,
+        VOLVOID_SERVER.token_url,
         json={
             "refresh_token": "mock-refresh-token",
             "access_token": "mock-access-token",
@@ -213,7 +212,7 @@ async def test_reauth_flow(
 
     result = await hass.config_entries.flow.async_configure(flow_id, {})
     assert result["type"] is FlowResultType.EXTERNAL_STEP
-    assert result["url"].startswith(AUTHORIZE_URL)
+    assert result["url"].startswith(VOLVOID_SERVER.authorize_url)
 
     state = config_entry_oauth2_flow._encode_jwt(
         hass,
@@ -224,7 +223,7 @@ async def test_reauth_flow(
     assert resp.status == 200
 
     aioclient_mock.post(
-        TOKEN_URL,
+        VOLVOID_SERVER.token_url,
         json={
             "refresh_token": "new-refresh-token",
             "access_token": "new-access-token",

@@ -46,9 +46,9 @@ from custom_components.volvo_wallbox.api import (  # noqa: E402
     EnergyDeviceApiError,
 )
 from custom_components.volvo_wallbox.const import (  # noqa: E402
-    AUTHORIZE_URL,
     SCOPES,
-    TOKEN_URL,
+    get_volvoid_server,
+    is_legacy_client,
 )
 
 
@@ -99,8 +99,9 @@ async def main() -> int:
     )
     args = parser.parse_args()
 
+    server = get_volvoid_server(args.client_id)
     verifier, challenge = _pkce_pair()
-    authorize = f"{AUTHORIZE_URL}?" + urlencode(
+    authorize = f"{server.authorize_url}?" + urlencode(
         {
             "response_type": "code",
             "client_id": args.client_id,
@@ -111,7 +112,8 @@ async def main() -> int:
         }
     )
     print(f"Scopes requested: {' '.join(SCOPES)}")
-    print("\nOpen this URL in your browser and log in with your Volvo ID:\n")
+    print(f"Volvo ID server: {urlparse(server.token_url).netloc}")
+    print("\nOpen this URL in your browser and log in with your Volvo ID (tick 'Remember me'):\n")
     print(f"  {authorize}\n")
     print(f"Waiting for the redirect on {args.redirect_uri} ...")
 
@@ -119,23 +121,30 @@ async def main() -> int:
     print("Authorization code received; exchanging for a token...")
 
     async with aiohttp.ClientSession() as session:
+        data = {
+            "grant_type": "authorization_code",
+            "code": code,
+            "redirect_uri": args.redirect_uri,
+            "code_verifier": verifier,
+        }
+        headers = {}
+        if is_legacy_client(args.client_id):
+            data |= {"client_id": args.client_id, "client_secret": args.client_secret}
+        else:
+            credentials = f"{args.client_id}:{args.client_secret}"
+            encoded = base64.b64encode(credentials.encode()).decode()
+            headers["Authorization"] = f"Basic {encoded}"
         token_response = await session.post(
-            TOKEN_URL,
-            data={
-                "grant_type": "authorization_code",
-                "code": code,
-                "redirect_uri": args.redirect_uri,
-                "client_id": args.client_id,
-                "client_secret": args.client_secret,
-                "code_verifier": verifier,
-            },
+            server.token_url, data=data, headers=headers
         )
         token_body = await token_response.json()
         if token_response.status != 200 or "access_token" not in token_body:
             print(f"TOKEN EXCHANGE FAILED ({token_response.status}): {token_body}")
             print("Hint: check SCOPES in const.py and the app's redirect URI.")
             return 1
-        print("Token obtained.\n")
+        print("Token obtained.")
+        print(f"  access token lifetime:  {token_body.get('expires_in')} s")
+        print(f"  refresh token lifetime: {token_body.get('refresh_expires_in')} s\n")
 
         api = EnergyDeviceApi(
             session, ConfigFlowAuth(token_body["access_token"]), args.vcc_api_key

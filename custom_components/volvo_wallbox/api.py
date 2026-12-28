@@ -4,16 +4,25 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+from http import HTTPStatus
 import json
+import time
 from typing import Any, cast
 from urllib.parse import quote
 
-from aiohttp import ClientError, ClientSession
+from aiohttp import ClientError, ClientResponseError, ClientSession
 
 from homeassistant.helpers.config_entry_oauth2_flow import OAuth2Session
 from homeassistant.util import dt as dt_util
+from homeassistant.util.hass_dict import HassKey
 
-from .const import API_BASE_URL
+from .const import API_BASE_URL, DOMAIN
+
+# Volvo ID sometimes rejects a valid refresh token with 403 for a while
+# (home-assistant/core#196604); only a lasting 403 means reauth is needed.
+_FORBIDDEN_GRACE_SECONDS = 600
+# When each entry's refresh was first forbidden. In hass.data to survive reloads.
+_DATA_FORBIDDEN_SINCE: HassKey[dict[str, float]] = HassKey(f"{DOMAIN}_forbidden_since")
 
 
 class EnergyDeviceApiError(Exception):
@@ -80,7 +89,30 @@ class VolvoWallboxAuth:
 
     async def async_get_access_token(self) -> str:
         """Return a valid access token."""
-        await self._oauth_session.async_ensure_token_valid()
+        forbidden_since = self._oauth_session.hass.data.setdefault(
+            _DATA_FORBIDDEN_SINCE, {}
+        )
+        entry_id = self._oauth_session.config_entry.entry_id
+
+        try:
+            await self._oauth_session.async_ensure_token_valid()
+        except ClientResponseError as err:
+            message = f"Token refresh failed: {err.status}"
+            if err.status == HTTPStatus.FORBIDDEN:
+                now = time.time()
+                first = forbidden_since.setdefault(entry_id, now)
+                if now - first < _FORBIDDEN_GRACE_SECONDS:
+                    raise EnergyDeviceApiError(message) from err
+            if (
+                400 <= err.status < 500
+                and err.status != HTTPStatus.TOO_MANY_REQUESTS
+            ):
+                raise EnergyDeviceAuthError(message) from err
+            raise EnergyDeviceApiError(message) from err
+        except (ClientError, TimeoutError) as err:
+            raise EnergyDeviceApiError(f"Token refresh failed: {err!r}") from err
+
+        forbidden_since.pop(entry_id, None)
         return cast(str, self._oauth_session.token["access_token"])
 
 

@@ -33,7 +33,13 @@ from homeassistant.helpers.selector import (
 )
 
 from .api import ConfigFlowAuth, EnergyDeviceApi, EnergyDeviceApiError
-from .const import CONF_WALLBOX_ID, DEFAULT_SCAN_INTERVAL, DOMAIN, SCOPES
+from .const import (
+    CONF_WALLBOX_ID,
+    DEFAULT_SCAN_INTERVAL,
+    DOMAIN,
+    SCOPES,
+    VOLVO_DEV_PORTAL_URL,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -126,9 +132,7 @@ class VolvoWallboxFlowHandler(AbstractOAuth2FlowHandler, domain=DOMAIN):
             step_id="api_key",
             data_schema=schema,
             errors=errors,
-            description_placeholders={
-                "volvo_dev_portal": "https://developer.volvocars.com/account/#your-api-applications"
-            },
+            description_placeholders={"volvo_dev_portal": VOLVO_DEV_PORTAL_URL},
         )
 
     async def async_step_wallbox_id(
