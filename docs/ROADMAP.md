@@ -25,7 +25,7 @@ whole-branch code review; the full review history lived in the (git-ignored)
 
 ## Workaround to remove: sessions disappearing from the API
 
-**Status (2026-12-28):** not released. Tests pass. Running on the owner's
+**Status (2026-12-28):** released in v0.3.0, off by default. Running on the owner's
 installation, where a missing session is kept and counted once; not yet seen
 through a new charge. Evidence is in
 [`API.md`](./API.md), "Sessions can be listed late, and disappear again".
